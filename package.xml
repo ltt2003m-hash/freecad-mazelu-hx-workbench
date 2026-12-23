@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
+  <name>MAZELU Heat Exchange Workbench</name>
+  <description>Parametric industrial heat exchanger workbench generating DN25-DN300 five-standard flanges (HG/T 20592, EN 1092-1, ANSI B16.5, JIS 10K, GOST 33259) and atmospheric (&lt;0.1 MPa) finned-tube coil envelopes with 1:1 mm R12 DXF and STEP/STL export.</description>
+  <version>1.0.0</version>
+  <date>2026-12-23</date>
+  <maintainer email="sales@wxjnhr.com">MAZELU Heat Exchange</maintainer>
+  <author email="sales@wxjnhr.com">MAZELU Heat Exchange</author>
+  <license file="LICENSE">MIT</license>
+  <url type="repository" branch="main">https://github.com/ltt2003m-hash/freecad-mazelu-hx-workbench</url>
+  <url type="readme">https://github.com/ltt2003m-hash/freecad-mazelu-hx-workbench/blob/main/README.md</url>
+  <url type="documentation">https://www.wxjnhr.com/en/</url>
+  <icon>resources/icons/mazelu_hx_workbench.svg</icon>
+  <content>
+    <workbench>
+      <classname>MazeluHXWorkbench</classname>
+      <subdirectory>./</subdirectory>
+      <freecadmin>0.21.0</freecadmin>
+      <tag>heat-exchanger</tag>
+      <tag>flange</tag>
+      <tag>finned-tube</tag>
+      <tag>hvac</tag>
+      <tag>dxf</tag>
+      <tag>gost</tag>
+    </workbench>
+  </content>
+</package>
