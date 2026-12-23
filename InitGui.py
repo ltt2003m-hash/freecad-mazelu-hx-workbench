@@ -26,6 +26,7 @@ class MazeluHXWorkbench(FreeCADGui.Workbench):
             "Mazelu_CreateFiveStandardFlange",
             "Mazelu_CreateCoilEnvelope",
             "Mazelu_ExportR12DXF",
+            "Mazelu_AuditQuoteWeight",
         ]
         self.appendToolbar("MAZELU Heat Exchange", cmd_list)
         self.appendMenu("MAZELU Heat Exchange", cmd_list)

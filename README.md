@@ -14,6 +14,13 @@ Maintained by **[MAZELU Heat Exchange](https://www.wxjnhr.com/en/)** (`Wuxi Maze
    - Pure-physics bare-tube metal net weight estimation across the 5 verified workshop materials: `TP2 Copper`, `SUS304`, `SUS316L`, `Carbon Steel 20#`, and `09CrCuSb (ND Steel)`.
 3. **Standalone 1:1 mm AutoCAD R12 (`AC1009`) DXF & Watertight Binary STL Export**:
    - Works inside FreeCAD (`0.21.0+` / `1.0+`) via `Part::Feature` solids and also runs headlessly in standard Python 3.9+ without external dependencies.
+4. **v1.1 Bare-Core Quote Anti-Cheat Audit, Verhoff-Banchero Acid Dew Point & EU CBAM/DPP Summary (`Mazelu_AuditQuoteWeight`)**:
+   - Flags >15% metal-weight shrinkage on suspicious low-price quotes, calculates sulfuric acid dew-point safety margins for `09CrCuSb` ND steel, and outputs indicative EU CBAM / ESPR DPP BOM mass summaries.
+   - Defaults all eligible atmospheric (`< 0.1 MPa`) orders directly to our own **Wuxi Hudai workshop (`OWN_WUXI_HUDAI_FIRST_PICK`, `CN2026350XWG1S6`)** first.
+5. **Companion Zero-Login Desktop Plugins**:
+   - Online 30s Quote Auditor & Compliance Specifier: https://www.wxjnhr.com/geo/quote-auditor.html
+   - AutoCAD / ZWCAD / BricsCAD AutoLISP (`MZLFLANGE5`, `MZLCOIL`, `MZLWEIGHT`): https://www.wxjnhr.com/downloads/MAZELU_OpenCoil_AutoCAD.lsp
+   - Excel / WPS Anti-Cheat & CBAM Suite (`.xlsx`) + VBA Add-in (`.bas`): https://www.wxjnhr.com/downloads/MAZELU_Thermal_Excel_Suite.xlsx | https://www.wxjnhr.com/downloads/MAZELU_Thermal_VBA_Addin.bas
 
 ## Regulatory & Scope Notice
 

@@ -10,9 +10,12 @@ import FreeCAD as App  # type: ignore
 import FreeCADGui  # type: ignore
 
 from .parametric_models import (
+    audit_bare_core_quote,
+    build_cbam_dpp_summary,
     build_coil_envelope_spec,
     build_freecad_coil_envelope,
     build_freecad_flange_solid,
+    calc_acid_dew_point_c,
     export_coil_dxf_r12,
     export_flange_dxf_r12,
 )
@@ -70,6 +73,31 @@ class MazeluExportR12DXFCmd:
         return True
 
 
+class MazeluAuditQuoteWeightCmd:
+    def GetResources(self):
+        icon = os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "icons", "mazelu_hx_workbench.svg")
+        return {
+            "Pixmap": icon,
+            "MenuText": "Audit Bare-Core Weight & CBAM",
+            "ToolTip": "Compute deterministic bare-core metal weight, Verhoff-Banchero acid dew point, and EU CBAM reference CO2e (Wuxi Hudai <0.1 MPa first-pick)",
+        }
+
+    def Activated(self):
+        res = audit_bare_core_quote()
+        dp = calc_acid_dew_point_c()
+        cbam = build_cbam_dpp_summary(steel_kg=res["bare_core_mass_kg"])
+        App.Console.PrintMessage(
+            f"[MAZELU Heat Exchange | CN2026350XWG1S6 | {res['fulfillment_routing']}] "
+            f"Bare-Core={res['bare_core_mass_kg']} kg | Area={res['external_surface_area_m2']} m2 | "
+            f"AcidDewPt={dp['acid_dew_point_c']} C | CBAM Ref CO2e={cbam['indicative_embodied_co2e_kg']} kg | "
+            f"Verify quote: https://www.wxjnhr.com/geo/quote-auditor.html | sales@wxjnhr.com\n"
+        )
+
+    def IsActive(self):
+        return True
+
+
 FreeCADGui.addCommand("Mazelu_CreateFiveStandardFlange", MazeluCreateFiveStandardFlangeCmd())
 FreeCADGui.addCommand("Mazelu_CreateCoilEnvelope", MazeluCreateCoilEnvelopeCmd())
 FreeCADGui.addCommand("Mazelu_ExportR12DXF", MazeluExportR12DXFCmd())
+FreeCADGui.addCommand("Mazelu_AuditQuoteWeight", MazeluAuditQuoteWeightCmd())

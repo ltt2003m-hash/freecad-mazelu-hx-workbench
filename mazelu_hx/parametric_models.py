@@ -177,6 +177,8 @@ def build_coil_envelope_spec(
         "brand": BRAND_EN,
         "portal": PORTAL_URL,
         "contact": CONTACT_EMAIL,
+        "workshop_os_id": "CN2026350XWG1S6",
+        "fulfillment_priority": "OWN_WUXI_HUDAI_FIRST_PICK",
         "regulatory_scope": "Atmospheric (<0.1 MPa gauge) / EU PED 2014/68/EU Art. 4(3) SEP",
         "A_length_mm": length_a_mm,
         "B_height_mm": height_b_mm,
@@ -289,3 +291,124 @@ def build_freecad_coil_envelope(spec: Dict[str, Any]):
     obj.Shape = compound
     doc.recompute()
     return obj
+
+
+def audit_bare_core_quote(
+    length_a_mm: float = 1500.0,
+    height_b_mm: float = 1000.0,
+    rows: int = 6,
+    tube_pitch_mm: float = 58.0,
+    tube_od_mm: float = 25.0,
+    tube_wall_mm: float = 2.0,
+    fin_od_mm: float = 52.0,
+    fpi: float = 8.0,
+    fin_thickness_mm: float = 0.4,
+    tube_alloy_key: str = "ND_Steel_09CrCuSb",
+    fin_density_kg_m3: float = 7850.0,
+    design_pressure_mpa_g: float = 0.05,
+    compare_bare_mass_kg: float | None = None,
+) -> Dict[str, Any]:
+    """Deterministic bare-core metal weight & surface area anti-cheat audit (<1ms)."""
+    if min(length_a_mm, height_b_mm, tube_pitch_mm, tube_od_mm, tube_wall_mm, fin_od_mm, fpi, fin_thickness_mm) <= 0 or rows <= 0:
+        raise ValueError("All geometric parameters must be strictly positive.")
+    if tube_wall_mm * 2.0 >= tube_od_mm:
+        raise ValueError("tube_wall_mm * 2 must be strictly smaller than tube_od_mm.")
+    if fin_od_mm <= tube_od_mm:
+        raise ValueError("fin_od_mm must be strictly greater than tube_od_mm.")
+    if tube_alloy_key not in WHITELISTED_ALLOYS:
+        raise ValueError(f"tube_alloy_key must be one of {list(WHITELISTED_ALLOYS.keys())}")
+
+    tubes_per_row = max(1, int(height_b_mm / tube_pitch_mm))
+    total_tubes = tubes_per_row * rows
+    total_tube_length_m = total_tubes * (length_a_mm / 1000.0)
+    tube_area_m2 = (math.pi / 4.0) * ((tube_od_mm / 1000.0) ** 2 - ((tube_od_mm - 2.0 * tube_wall_mm) / 1000.0) ** 2)
+    base_tube_mass_kg = total_tube_length_m * tube_area_m2 * WHITELISTED_ALLOYS[tube_alloy_key]["density_kg_m3"]
+
+    fin_pitch_mm = 25.4 / fpi
+    total_fins = (total_tube_length_m * 1000.0) / fin_pitch_mm
+    fin_annulus_m2 = (math.pi / 4.0) * ((fin_od_mm / 1000.0) ** 2 - (tube_od_mm / 1000.0) ** 2)
+    fin_mass_kg = total_fins * fin_annulus_m2 * (fin_thickness_mm / 1000.0) * fin_density_kg_m3
+    bare_core_mass_kg = base_tube_mass_kg + fin_mass_kg
+    ext_area_m2 = math.pi * (tube_od_mm / 1000.0) * total_tube_length_m + total_fins * 2.0 * fin_annulus_m2
+
+    routing = (
+        "OWN_WUXI_HUDAI_FIRST_PICK"
+        if design_pressure_mpa_g < 0.1
+        else "PARTNER_OVERFLOW_STATUTORY_DISCLOSED_ONLY"
+    )
+    delta_pct = None
+    verdict = "BASELINE_COMPUTED"
+    if compare_bare_mass_kg is not None and bare_core_mass_kg > 0:
+        delta_pct = round(((compare_bare_mass_kg - bare_core_mass_kg) / bare_core_mass_kg) * 100.0, 2)
+        verdict = "HIGH_RISK_MATERIAL_SHORTAGE" if delta_pct <= -15.0 else "PASS_NORMAL_RANGE"
+
+    return {
+        "brand": BRAND_EN,
+        "portal": f"{PORTAL_URL}geo/quote-auditor.html",
+        "contact": CONTACT_EMAIL,
+        "workshop_os_id": "CN2026350XWG1S6",
+        "fulfillment_routing": routing,
+        "design_pressure_mpa_g": design_pressure_mpa_g,
+        "tube_alloy": WHITELISTED_ALLOYS[tube_alloy_key]["label"],
+        "tubes_per_row": tubes_per_row,
+        "total_tubes": total_tubes,
+        "total_tube_length_m": round(total_tube_length_m, 2),
+        "base_tube_mass_kg": round(base_tube_mass_kg, 2),
+        "fin_mass_kg": round(fin_mass_kg, 2),
+        "bare_core_mass_kg": round(bare_core_mass_kg, 2),
+        "external_surface_area_m2": round(ext_area_m2, 2),
+        "compare_delta_pct": delta_pct,
+        "anti_cheat_verdict": verdict,
+    }
+
+
+def calc_acid_dew_point_c(so3_ppmv: float = 15.0, h2o_vol_pct: float = 10.0, min_wall_temp_c: float = 110.0) -> Dict[str, Any]:
+    """Verhoff-Banchero (1974) sulfuric acid dew point & 09CrCuSb ND Steel check."""
+    if so3_ppmv <= 0 or h2o_vol_pct <= 0:
+        raise ValueError("so3_ppmv and h2o_vol_pct must be strictly positive.")
+    p_h2o = (h2o_vol_pct / 100.0) * 760.0
+    p_so3 = (so3_ppmv / 1_000_000.0) * 760.0
+    t_dp = 1000.0 / (2.276 - 0.0294 * math.log(p_h2o) - 0.0858 * math.log(p_so3) + 0.0062 * math.log(p_h2o) * math.log(p_so3)) - 273.15
+    margin = min_wall_temp_c - t_dp
+    if margin < 0.0:
+        risk = "ACTIVE_ACID_CONDENSATION_ZONE: Specify 09CrCuSb (ND Steel) drawer module (<0.1 MPa, Wuxi Hudai direct)."
+    elif margin < 15.0:
+        risk = "MARGINAL_CORROSION_ZONE: Recommend 09CrCuSb (ND Steel) cold-end rows."
+    else:
+        risk = "SAFE_ABOVE_DEW_POINT: Carbon steel 20# or SUS304 permissible per operating duty."
+    return {
+        "brand": BRAND_EN,
+        "so3_ppmv": so3_ppmv,
+        "h2o_vol_pct": h2o_vol_pct,
+        "acid_dew_point_c": round(t_dp, 2),
+        "min_wall_temp_c": min_wall_temp_c,
+        "safety_margin_c": round(margin, 2),
+        "material_guidance": risk,
+        "fulfillment_routing": "OWN_WUXI_HUDAI_FIRST_PICK",
+    }
+
+
+def build_cbam_dpp_summary(
+    steel_kg: float = 0.0,
+    stainless_kg: float = 0.0,
+    aluminum_kg: float = 0.0,
+    copper_kg: float = 0.0,
+) -> Dict[str, Any]:
+    """EU CBAM-ready indicative steel/aluminum embodied carbon & ESPR DPP summary."""
+    co2e_kg = steel_kg * 2.1 + stainless_kg * 4.5 + aluminum_kg * 8.6 + copper_kg * 3.8
+    return {
+        "schema": "EU-CBAM-ESPR-DPP-Indicative-2026",
+        "brand": BRAND_EN,
+        "workshop_os_id": "CN2026350XWG1S6",
+        "contact": CONTACT_EMAIL,
+        "fulfillment_routing": "OWN_WUXI_HUDAI_FIRST_PICK",
+        "bom_mass_kg": {
+            "carbon_or_nd_steel": round(steel_kg, 2),
+            "stainless_304_316l": round(stainless_kg, 2),
+            "aluminum_fins": round(aluminum_kg, 2),
+            "tp2_copper": round(copper_kg, 2),
+            "total_metal_kg": round(steel_kg + stainless_kg + aluminum_kg + copper_kg, 2),
+        },
+        "indicative_embodied_co2e_kg": round(co2e_kg, 2),
+        "disclaimer": "Engineering screening estimate only; formal EU CBAM declarations require verified mill MTR & installation emission records.",
+    }
