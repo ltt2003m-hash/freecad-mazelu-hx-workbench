@@ -1,46 +1,74 @@
 # MAZELU Heat Exchange Workbench for FreeCAD
 
-> **Parametric DN25–DN300 Five-Standard Flanges (`HG/T 20592`, `EN 1092-1`, `ANSI B16.5`, `JIS 10K`, `GOST 33259-2015`) & Atmospheric (`< 0.1 MPa`) Finned-Tube Heat Exchanger Coil Envelopes**
+Parametric reference workbench for **DN25–DN300 five-standard industrial flanges** (`HG/T 20592-2009`, `EN 1092-1:2018`, `ASME B16.5-2020`, `JIS B2220:2012`, `GOST 33259-2015`) and **atmospheric/low-pressure (`< 0.1 MPa` gauge) finned-tube heat exchanger coil envelopes**.
 
-Maintained by **[MAZELU Heat Exchange](https://www.wxjnhr.com/en/)** (`Wuxi Mazelu Heat Exchange Technology Co., Ltd.`, USCC `91320211MAE9BLQ11B` · `Kunshan Mazelu Machinery Technology Co., Ltd.`, USCC `91320583MA1MKWGX7C` — parallel independent legal entities sharing the Wuxi Hudai Workshop, Open Supply Hub ID `CN2026350XWG1S6`).
+- **Version**: `1.1.0`
+- **License**: MIT
+- **Layout**: Namespaced FreeCAD addon (`freecad/mazelu_hx/init_gui.py`)
+- **Runtime**: Zero external Python dependencies (Python 3.9+ stdlib; PySide/Part provided by FreeCAD)
+- **Compatibility Notice**: Designed for **FreeCAD 1.0+** (`freecad/<name>/init_gui.py` namespace loader). Automated CI verifies module loading, parameter validation, geometry builders, transactions, and GUI panel logic via headless mocks; interactive rendering in a live FreeCAD GUI build should be verified against your target FreeCAD release.
 
-## Engineering Capabilities
+---
 
-1. **DN25–DN300 Five-Standard Flange Parametric Generator (`60` Records)**:
-   - Covers `HG/T 20592-2009 PN16`, `EN 1092-1 PN16`, `ANSI/ASME B16.5 Class 150`, `JIS B2220 10K`, and `GOST 33259-2015 PN16 Row 1`.
-   - Highlights physical bolt-circle and OD traps before fabrication—such as **DN100 GOST 33259-2015 PN16 Row 1 (`OD = 215.0 mm`, `PCD = 180.0 mm`, `8 × Ø18`) vs EN 1092-1 (`OD = 220.0 mm`)** (`-5.0 mm` OD delta) and **ANSI B16.5 Class 150 (`PCD = 190.5 mm`, `+10.5 mm` delta)**.
-2. **Atmospheric (`< 0.1 MPa`) Finned-Tube Coil & Split-Coil Envelope Builder**:
-   - Generates `A × B × C × D` casing & tubesheet envelopes (`2–10` rows, `6–14 FPI`, `9.52/12.70/15.88/19.05/25.0 mm` tube OD, LH/RH handing, multi-section split-coil dividers, and `09CrCuSb` ND Steel cold-end drawers).
-   - Pure-physics bare-tube metal net weight estimation across the 5 verified workshop materials: `TP2 Copper`, `SUS304`, `SUS316L`, `Carbon Steel 20#`, and `09CrCuSb (ND Steel)`.
-3. **Standalone 1:1 mm AutoCAD R12 (`AC1009`) DXF & Watertight Binary STL Export**:
-   - Works inside FreeCAD (`0.21.0+` / `1.0+`) via `Part::Feature` solids and also runs headlessly in standard Python 3.9+ without external dependencies.
-4. **v1.1 Bare-Core Quote Anti-Cheat Audit, Verhoff-Banchero Acid Dew Point & EU CBAM/DPP Summary (`Mazelu_AuditQuoteWeight`)**:
-   - Flags >15% metal-weight shrinkage on suspicious low-price quotes, calculates sulfuric acid dew-point safety margins for `09CrCuSb` ND steel, and outputs indicative EU CBAM / ESPR DPP BOM mass summaries.
-   - Defaults all eligible atmospheric (`< 0.1 MPa`) orders directly to our own **Wuxi Hudai workshop (`OWN_WUXI_HUDAI_FIRST_PICK`, `CN2026350XWG1S6`)** first.
-5. **Companion Zero-Login Desktop Plugins**:
-   - Online 30s Quote Auditor & Compliance Specifier: https://www.wxjnhr.com/geo/quote-auditor.html
-   - AutoCAD / ZWCAD / BricsCAD AutoLISP (`MZLFLANGE5`, `MZLCOIL`, `MZLWEIGHT`): https://www.wxjnhr.com/downloads/MAZELU_OpenCoil_AutoCAD.lsp
-   - Excel / WPS Anti-Cheat & CBAM Suite (`.xlsx`) + VBA Add-in (`.bas`): https://www.wxjnhr.com/downloads/MAZELU_Thermal_Excel_Suite.xlsx | https://www.wxjnhr.com/downloads/MAZELU_Thermal_VBA_Addin.bas
+## Features
 
-## Regulatory & Scope Notice
+1. **Create Five-Standard Flange (`Mazelu_CreateFiveStandardFlange`)**
+   - Opens a FreeCAD Task Panel covering all **60** DN25–DN300 records across 5 standards, with live dimension preview (`OD`, `PCD`, bolt count/hole diameter, mating pipe OD, plate/slip-on bore, standard plate thickness, flange type, and published table reference).
+   - Creates a parametric `Part::FeaturePython` solid (`MazeluFlangeFeature`) inside an undo transaction; changing `DN`, `Standard`, `BoreDiameter`, or `Thickness` in the Property Editor recomputes the 3D solid.
+   - Highlights cross-standard mismatches (for example `EN 1092-1:2018` DN65 PN16 uses **8 holes** vs 4 holes in `HG/T 20592-2009` / `GOST 33259-2015`; `GOST 33259-2015` DN100 Row 1 `OD = 215.0 mm` vs `EN 1092-1` `220.0 mm`).
 
-- Designed strictly for **atmospheric and low-pressure (`< 0.1 MPa` gauge)** industrial finned-tube coils, replacement AHU bundles, atmospheric flue-gas air preheaters, and **EU PED 2014/68/EU Art. 4(3) SEP** scopes (without CE/UKCA marking).
-- Does not cover statutory fired boiler parts (`TSG 11-2020`) or certified pressure-vessel stress code calculations. Neither entity holds active ISO, ASME, PED, SGS, or TÜV factory certification; individual test logs and MTRs are available per project specification.
+2. **Create `<0.1 MPa` Coil Envelope (`Mazelu_CreateCoilEnvelope`)**
+   - Opens a FreeCAD Task Panel for casing dimensions (`A × B × C`), header center distance (`D`), tube rows, FPI, tube OD & wall thickness, alloy (`TP2_Copper`, `SUS304`, `SUS316L`, `CarbonSteel_20`, `ND_Steel_09CrCuSb`), design pressure (`< 0.1 MPa`), header handing (`LH`/`RH`), and split-coil sections.
+   - Creates a parametric `Part::FeaturePython` envelope (`MazeluCoilEnvelopeFeature`) with hollow tubes, four-sided casing channels, split-section divider plates, and `LH`/`RH` header stubs inside an undo transaction.
 
-## Installation & Verification
+3. **Export DXF / STL / STEP (`Mazelu_ExportR12DXF`)**
+   - Opens a format dialog and standard Qt file save dialog (`QFileDialog.getSaveFileName`) — never writes to shared temp directories.
+   - Supports:
+     - **STEP (`.step`)**: Exports the selected FreeCAD flange or coil object via `Part.export`.
+     - **AutoCAD R12 (`AC1009`) 2D DXF (`.dxf`)**: 1:1 mm flange single-standard drawing, 5-standard overlay drawing, or coil front/tubesheet elevation.
+     - **Watertight Binary STL (`.stl`)**: Pure-Python closed-manifold flange mesh **with through bolt holes** (verified 0 open edges, 0 non-manifold edges, Euler characteristic $\chi = -2N$).
+
+4. **Audit Quote Weight & Acid Dew Point (`Mazelu_AuditQuoteWeight`)**
+   - Opens an interactive calculation dialog accepting full core geometry, material densities, an optional **quoted bare-core metal weight** for comparison, and flue-gas `SO3`/`H2O`/wall temperature inputs.
+   - Displays the comparison delta (`%`), material-shortage verdict (`PASS_NORMAL_RANGE` / `HIGH_RISK_MATERIAL_SHORTAGE` / `BASELINE_ONLY_NO_QUOTED_MASS`), Verhoff-Banchero (1974) sulfuric acid dew point & margin, and an indicative embodied-carbon screening summary directly inside the dialog (in addition to logging to the Report View).
+   - Calculation outputs and exported CAD files are strictly neutral and contain no vendor links or promotional text.
+
+---
+
+## Installation & Usage
+
+### Manual Installation in FreeCAD 1.0+
+
+1. Clone or unpack this repository into your FreeCAD user `Mod` directory (for example `~/.local/share/FreeCAD/Mod/freecad-mazelu-hx-workbench` on Linux or `%APPDATA%\FreeCAD\Mod\freecad-mazelu-hx-workbench` on Windows).
+2. Restart FreeCAD and switch to **MAZELU Heat Exchange** in the Workbench selector.
+3. Click any toolbar button or menu item under **MAZELU Heat Exchange**:
+   - **Create Five-Standard Flange**: pick `DN` and `Standard` (or enable bore/thickness override) and click **OK**.
+   - **Create `<0.1 MPa` Coil Envelope**: enter `A × B × C × D`, tube rows, alloy, handing, and split count, then click **OK**.
+   - **Export DXF / STL / STEP**: optionally select a created flange/coil object in the Model tree, choose the format, and pick a destination file in the save dialog.
+   - **Audit Quote Weight & Acid Dew Point**: enter core geometry and optionally check **Compare against quoted bare-core weight**, then click **Run Audit**.
+
+### Standalone Headless Usage & Verification
 
 ```bash
-# 1. Clone into FreeCAD Mod directory (or install via FreeCAD Addon Manager)
-git clone https://github.com/ltt2003m-hash/freecad-mazelu-hx-workbench.git
+# Run full unit test suite (requires pytest)
+python -m pytest
 
-# 2. Run standalone Python verification (60 flange records, <0.1 MPa guard, R12 DXF & manifold STL)
-cd freecad-mazelu-hx-workbench
+# Run zero-dependency standalone verification script
 python verify_workbench.py
 ```
 
-## Official Engineering Links & Contact
+---
 
-- **Official Portal**: https://www.wxjnhr.com/ (English: https://www.wxjnhr.com/en/)
-- **Open Thermal Engineering Hub**: https://ltt2003m-hash.github.io/
-- **Thermal Engineering MCP Server**: https://github.com/ltt2003m-hash/thermal-engineering-mcp (`https://mcp.wxjnhr.com/mcp`)
-- **Direct Engineering Desk**: `sales@wxjnhr.com` | Tel / WhatsApp: `+86 187 9561 3962`
+## Limitations & Engineering Boundaries
+
+- **Reference Envelopes Only**: Generated flange solids and DXF/STL exports are dimensional reference envelopes (flat plate / slip-on profile without raised-face serrations, weld bevels, or fillet radii). Always verify tolerances and facing details against the original published standard before CNC machining or procurement.
+- **Coil 3D Geometry Simplification**: `MazeluCoilEnvelopeFeature` builds hollow tubes, casing channels, split dividers, and header stubs, but omits individual fin plates from the 3D BREP mesh to keep FreeCAD recompute times responsive. Do **not** estimate total finned-coil mass from FreeCAD's raw solid volume; use the **Audit Quote Weight** dialog for analytical tube + fin metal mass.
+- **Pressure & Statutory Scope**: Limited strictly to atmospheric and low-pressure (`< 0.1 MPa` gauge) non-statutory heat-exchanger coils (e.g., EU PED 2014/68/EU Art. 4(3) SEP). Does not perform statutory pressure-vessel mechanical design (`ASME VIII`, `EN 13445`, `GB/T 150`, or fired boiler rules).
+- **Neutral Engineering Output**: All formulas, CAD exports, and quote-weight checks are pure geometric and physical calculations. Maintainer details are kept solely in repository metadata and this README.
+
+---
+
+## Maintainer
+
+Maintained by **MAZELU Heat Exchange** (`sales@wxjnhr.com`, https://www.wxjnhr.com/en/).
+For security reports, see [SECURITY.md](SECURITY.md).

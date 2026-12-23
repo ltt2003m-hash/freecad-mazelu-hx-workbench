@@ -1,0 +1,39 @@
+name: Workbench Verification CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install test and static analysis tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest ruff bandit
+
+      - name: Run standalone verification script
+        run: python verify_workbench.py
+
+      - name: Run full pytest suite (data, geometry, STL topology, FreeCAD mocks)
+        run: python -m pytest -v
+
+      - name: Run Ruff lint (E, F, B, S, BLE)
+        run: ruff check freecad tests verify_workbench.py
+
+      - name: Run Bandit security scan
+        run: bandit -r freecad verify_workbench.py
