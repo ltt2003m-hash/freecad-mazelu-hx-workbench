@@ -132,7 +132,12 @@ def test_parametric_boundary_guards_and_dewpoint_precision(tmp_path: Path) -> No
     p_so3 = 15e-6 * 760.0
     expected_dp = round(
         1000.0
-        / (2.276 - 0.02943 * math.log(p_h2o) - 0.0858 * math.log(p_so3) + 0.0062 * math.log(p_h2o) * math.log(p_so3))
+        / (
+            2.276
+            - 0.02943 * math.log(p_h2o)
+            - 0.0858 * math.log(p_so3)
+            + 0.0062 * math.log(p_h2o) * math.log(p_so3)
+        )
         - 273.15,
         2,
     )
@@ -173,9 +178,13 @@ def test_parametric_boundary_guards_and_dewpoint_precision(tmp_path: Path) -> No
     # 6. export_flange_stl_binary rejects bool/non-finite/non-positive overrides before float() coercion
     for bad_val in (True, False, float("nan"), float("inf"), 0.0, -5.0):
         with pytest.raises(ValueError):
-            export_flange_stl_binary(100, "GOST", tmp_path / "bad_bore.stl", bore_mm_override=bad_val)  # type: ignore[arg-type]
+            export_flange_stl_binary(
+                100, "GOST", tmp_path / "bad_bore.stl", bore_mm_override=bad_val  # type: ignore[arg-type]
+            )
         with pytest.raises(ValueError):
-            export_flange_stl_binary(100, "GOST", tmp_path / "bad_thk.stl", thickness_mm_override=bad_val)  # type: ignore[arg-type]
+            export_flange_stl_binary(
+                100, "GOST", tmp_path / "bad_thk.stl", thickness_mm_override=bad_val  # type: ignore[arg-type]
+            )
 
     # 7. task_panels.py neutrality check
     panels_txt = (

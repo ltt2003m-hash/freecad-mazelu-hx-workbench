@@ -79,7 +79,8 @@ class FlangeTaskPanel:
         self.guide_label = QtWidgets.QLabel(
             translate(
                 "MazeluHX",
-                "Field Tip: Verify caliper OD, PCD, and bolt count (e.g. DN100 GOST OD=215 mm vs EN/HG OD=220 mm; DN65 EN=8 holes).",
+                "Field Tip: Verify caliper OD, PCD, and bolt count "
+                "(e.g. DN100 GOST OD=215 mm vs EN/HG OD=220 mm; DN65 EN=8 holes).",
             )
         )
         self.guide_label.setWordWrap(True)
@@ -171,17 +172,48 @@ class CoilEnvelopeTaskPanel:
         self.handing_combo.addItem("LH (Left-Hand 面对进风口接管在左侧)", "LH")
         self.handing_combo.addItem("RH (Right-Hand 面对进风口接管在右侧)", "RH")
 
-        self.a_spin.setToolTip(translate("MazeluHX", "Tube/fin length A along airflow-perpendicular span (盘管管长 A)."))
-        self.b_spin.setToolTip(translate("MazeluHX", "Face height B (盘管高度 B). Must be strictly > Header D."))
-        self.c_spin.setToolTip(translate("MazeluHX", "Casing depth C along airflow (盘管厚度/进深 C)."))
-        self.d_spin.setToolTip(translate("MazeluHX", "Center distance between inlet/outlet headers (上下接管中心距 D < B)."))
-        self.press_spin.setToolTip(translate("MazeluHX", "Strictly < 0.1 MPa gauge (atmospheric/low-pressure non-statutory envelope)."))
-        self.wall_spin.setToolTip(translate("MazeluHX", "Tube wall thickness; 2 * wall must be < tube OD."))
+        self.a_spin.setToolTip(
+            translate(
+                "MazeluHX",
+                "Tube/fin length A along airflow-perpendicular span (盘管管长 A).",
+            )
+        )
+        self.b_spin.setToolTip(
+            translate(
+                "MazeluHX",
+                "Face height B (盘管高度 B). Must be strictly > Header D.",
+            )
+        )
+        self.c_spin.setToolTip(
+            translate(
+                "MazeluHX",
+                "Casing depth C along airflow (盘管厚度/进深 C).",
+            )
+        )
+        self.d_spin.setToolTip(
+            translate(
+                "MazeluHX",
+                "Center distance between inlet/outlet headers (上下接管中心距 D < B).",
+            )
+        )
+        self.press_spin.setToolTip(
+            translate(
+                "MazeluHX",
+                "Strictly < 0.1 MPa gauge (atmospheric/low-pressure non-statutory envelope).",
+            )
+        )
+        self.wall_spin.setToolTip(
+            translate(
+                "MazeluHX",
+                "Tube wall thickness; 2 * wall must be < tube OD.",
+            )
+        )
 
         self.note_label = QtWidgets.QLabel(
             translate(
                 "MazeluHX",
-                "Guide: Face the air-inlet side to pick LH/RH header handing; keep D < B, C deep enough for rows, and pressure < 0.1 MPa "
+                "Guide: Face the air-inlet side to pick LH/RH header handing; "
+                "keep D < B, C deep enough for rows, and pressure < 0.1 MPa "
                 "(envelope shows tubes/casing/headers; use Audit Quote for full finned weight).",
             )
         )

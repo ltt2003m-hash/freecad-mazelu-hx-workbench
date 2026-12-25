@@ -856,7 +856,12 @@ def audit_bare_core_quote(
     fin_annulus_m2 = (math.pi / 4.0) * ((fin_od_mm / 1000.0) ** 2 - (tube_od_mm / 1000.0) ** 2)
     fin_mass_kg = total_fins * fin_annulus_m2 * (fin_thickness_mm / 1000.0) * fin_density_kg_m3
     bare_core_mass_kg = base_tube_mass_kg + fin_mass_kg
-    exposed_bare_m2 = math.pi * (tube_od_mm / 1000.0) * total_tube_length_m * max(0.0, 1.0 - fin_thickness_mm / fin_pitch_mm)
+    exposed_bare_m2 = (
+        math.pi
+        * (tube_od_mm / 1000.0)
+        * total_tube_length_m
+        * max(0.0, 1.0 - fin_thickness_mm / fin_pitch_mm)
+    )
     fin_tip_m2 = total_fins * math.pi * (fin_od_mm / 1000.0) * (fin_thickness_mm / 1000.0)
     ext_area_m2 = exposed_bare_m2 + total_fins * 2.0 * fin_annulus_m2 + fin_tip_m2
 
