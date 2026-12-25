@@ -61,13 +61,20 @@ def test_dxf_exports_are_r12_and_neutral(tmp_path: Path) -> None:
 
     for res, path in ((r1, flange_path), (r2, overlay_path), (r3, coil_path)):
         assert res["dxf_bytes"] > 500
-        text = path.read_text(encoding="utf-8")
+        raw_bytes = path.read_bytes()
+        text = raw_bytes.decode("ascii")  # strict ASCII check
         assert "AC1009" in text
         assert "$MEASUREMENT" in text
+        assert "$LUNITS" in text
+        assert "$EXTMIN" in text and "$EXTMAX" in text
+        assert "TABLES" in text and "LTYPE" in text and "LAYER" in text
+        assert "\n0\nLAYER\n2\n0\n" in text
+        assert "0\nSECTION\n2\nBLOCKS\n0\nENDSEC" in text
+        assert "ENDBLK" not in text
         assert "$INSUNITS" not in text
         for token in FORBIDDEN_PROMO_TOKENS:
             assert token.lower() not in text.lower()
-    coil_text = coil_path.read_text(encoding="utf-8")
+    coil_text = coil_path.read_text(encoding="ascii")
     assert "HEADERS" in coil_text
     assert "SPLIT_FLANGE" in coil_text
 
@@ -115,3 +122,64 @@ def test_audit_dewpoint_and_cbam_are_neutral_and_accurate() -> None:
     serialized = json.dumps({"a": shortage, "b": dp, "c": cbam})
     for token in FORBIDDEN_PROMO_TOKENS:
         assert token.lower() not in serialized.lower()
+
+
+def test_parametric_boundary_guards_and_dewpoint_precision(tmp_path: Path) -> None:
+    import math
+
+    # 1. Verhoff-Banchero 0.02943 precision check against exact formula
+    p_h2o = 0.10 * 760.0
+    p_so3 = 15e-6 * 760.0
+    expected_dp = round(
+        1000.0
+        / (2.276 - 0.02943 * math.log(p_h2o) - 0.0858 * math.log(p_so3) + 0.0062 * math.log(p_h2o) * math.log(p_so3))
+        - 273.15,
+        2,
+    )
+    assert calc_acid_dew_point_c(so3_ppmv=15.0, h2o_vol_pct=10.0)["acid_dew_point_c"] == expected_dp
+
+    # Domain checks for calc_acid_dew_point_c
+    with pytest.raises(ValueError):
+        calc_acid_dew_point_c(h2o_vol_pct=100.0)
+    with pytest.raises(ValueError):
+        calc_acid_dew_point_c(so3_ppmv=10001.0)
+
+    # 2. inf/nan integer guards must raise ValueError (not OverflowError)
+    for bad in (float("inf"), float("nan"), True):
+        with pytest.raises(ValueError):
+            build_coil_envelope_spec(rows=bad)  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            build_coil_envelope_spec(fpi=bad)  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            audit_bare_core_quote(rows=bad)  # type: ignore[arg-type]
+
+    # 3. design_pressure_mpa_g bool/nan/negative guards in audit_bare_core_quote
+    for bad_p in (True, float("nan"), float("inf"), -0.01):
+        with pytest.raises(ValueError):
+            audit_bare_core_quote(design_pressure_mpa_g=bad_p)  # type: ignore[arg-type]
+
+    # 4. usable_height + 1e-6 tolerance near exact multiple of tube_pitch_y
+    # For tube_od_mm=15.88 -> edge_margin_y=25.0, tube_pitch_y=32.0; usable_height = 5*32.0 = 160.0 -> 6 tubes
+    # With IEEE-754 drift (e.g. 210.0 - 1e-10 -> usable_height = 159.9999999999), +1e-6 prevents losing 1 tube
+    s_drift = build_coil_envelope_spec(height_b_mm=210.0 - 1e-9, header_d_mm=150.0, rows=1)
+    assert s_drift["tubes_per_row"] == 6
+
+    # 5. export_coil_dxf_r12 explicit handing validation
+    spec = build_coil_envelope_spec()
+    spec["handing"] = "INVALID"
+    with pytest.raises(ValueError, match="handing"):
+        export_coil_dxf_r12(spec, tmp_path / "bad_handing.dxf")
+
+    # 6. export_flange_stl_binary rejects bool/non-finite/non-positive overrides before float() coercion
+    for bad_val in (True, False, float("nan"), float("inf"), 0.0, -5.0):
+        with pytest.raises(ValueError):
+            export_flange_stl_binary(100, "GOST", tmp_path / "bad_bore.stl", bore_mm_override=bad_val)  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            export_flange_stl_binary(100, "GOST", tmp_path / "bad_thk.stl", thickness_mm_override=bad_val)  # type: ignore[arg-type]
+
+    # 7. task_panels.py neutrality check
+    panels_txt = (
+        Path(__file__).resolve().parent.parent / "freecad" / "mazelu_hx" / "task_panels.py"
+    ).read_text(encoding="utf-8")
+    for token in FORBIDDEN_PROMO_TOKENS:
+        assert token.lower() not in panels_txt.lower()

@@ -62,6 +62,15 @@ def _require_positive_finite(value: float, name: str) -> float:
     return float(value)
 
 
+def _require_positive_int(value: Any, name: str, min_val: int = 1) -> int:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be an integer >= {min_val} (got boolean).")
+    num = float(value)
+    if not math.isfinite(num) or int(num) != num or int(num) < min_val:
+        raise ValueError(f"{name} must be an integer >= {min_val} (got {value!r}).")
+    return int(num)
+
+
 def _sub(a: Vec3, b: Vec3) -> Vec3:
     return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
@@ -122,7 +131,12 @@ def _dxf_circle(cx: float, cy: float, r: float, layer: str, color: int) -> List[
 
 
 def _dxf_text(x: float, y: float, h: float, text: str, layer: str, color: int) -> List[str]:
-    safe = text.replace("\n", " ").replace("\r", " ")
+    safe = (
+        text.replace("\n", " ")
+        .replace("\r", " ")
+        .encode("ascii", errors="replace")
+        .decode("ascii")
+    )
     return [
         "0",
         "TEXT",
@@ -143,9 +157,67 @@ def _dxf_text(x: float, y: float, h: float, text: str, layer: str, color: int) -
     ]
 
 
+def _compute_dxf_extents_and_layers(
+    entities: Sequence[str],
+) -> Tuple[Tuple[float, float], Tuple[float, float], List[Tuple[str, int, str]]]:
+    """Scan entity group/value pairs for bounding box ($EXTMIN/$EXTMAX) and declared layers."""
+    xs: List[float] = []
+    ys: List[float] = []
+    layer_colors: Dict[str, int] = {"0": 7}
+    pairs = [(entities[i], entities[i + 1]) for i in range(0, len(entities) - 1, 2)]
+    idx = 0
+    while idx < len(pairs):
+        code, val = pairs[idx]
+        if code == "0":
+            ent_layer: Optional[str] = None
+            ent_color = 7
+            cx: Optional[float] = None
+            cy: Optional[float] = None
+            radius: Optional[float] = None
+            j = idx + 1
+            while j < len(pairs) and pairs[j][0] != "0":
+                ec, ev = pairs[j]
+                if ec == "8":
+                    ent_layer = ev
+                elif ec == "62":
+                    ent_color = int(ev)
+                elif ec == "10":
+                    cx = float(ev)
+                    xs.append(cx)
+                elif ec == "20":
+                    cy = float(ev)
+                    ys.append(cy)
+                elif ec == "11":
+                    xs.append(float(ev))
+                elif ec == "21":
+                    ys.append(float(ev))
+                elif ec == "40":
+                    radius = float(ev)
+                j += 1
+            if val == "CIRCLE" and cx is not None and cy is not None and radius is not None:
+                xs.extend([cx - radius, cx + radius])
+                ys.extend([cy - radius, cy + radius])
+            if ent_layer is not None and ent_layer not in layer_colors:
+                layer_colors[ent_layer] = ent_color
+            idx = j
+            continue
+        idx += 1
+
+    min_x = min(xs) if xs else -100.0
+    min_y = min(ys) if ys else -100.0
+    max_x = max(xs) if xs else 100.0
+    max_y = max(ys) if ys else 100.0
+    layers: List[Tuple[str, int, str]] = []
+    for lname, lcol in layer_colors.items():
+        ltype = "DASHDOT" if "CENTER" in lname.upper() or "PCD" in lname.upper() else "CONTINUOUS"
+        layers.append((lname, lcol, ltype))
+    return (min_x, min_y), (max_x, max_y), layers
+
+
 def _write_r12_dxf(path: Path, entities: Sequence[str]) -> int:
-    """Write strict AutoCAD R12 (AC1009) ASCII DXF in millimeter units."""
+    """Write strict AutoCAD R12 (AC1009) pure-ASCII DXF in millimeter units."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    (min_x, min_y), (max_x, max_y), layers = _compute_dxf_extents_and_layers(entities)
     lines = [
         "0",
         "SECTION",
@@ -163,19 +235,106 @@ def _write_r12_dxf(path: Path, entities: Sequence[str]) -> int:
         "$LUNITS",
         "70",
         "2",
+        "9",
+        "$EXTMIN",
+        "10",
+        f"{min_x:.3f}",
+        "20",
+        f"{min_y:.3f}",
+        "30",
+        "0.0",
+        "9",
+        "$EXTMAX",
+        "10",
+        f"{max_x:.3f}",
+        "20",
+        f"{max_y:.3f}",
+        "30",
+        "0.0",
         "0",
         "ENDSEC",
         "0",
         "SECTION",
         "2",
-        "ENTITIES",
-        *entities,
+        "TABLES",
         "0",
-        "ENDSEC",
+        "TABLE",
+        "2",
+        "LTYPE",
+        "70",
+        "2",
         "0",
-        "EOF",
+        "LTYPE",
+        "2",
+        "CONTINUOUS",
+        "70",
+        "0",
+        "3",
+        "Solid line",
+        "72",
+        "65",
+        "73",
+        "0",
+        "40",
+        "0.0",
+        "0",
+        "LTYPE",
+        "2",
+        "DASHDOT",
+        "70",
+        "0",
+        "3",
+        "Center line ____ . ____ . ____",
+        "72",
+        "65",
+        "73",
+        "4",
+        "40",
+        "18.0",
+        "49",
+        "10.0",
+        "49",
+        "-3.0",
+        "49",
+        "2.0",
+        "49",
+        "-3.0",
+        "0",
+        "ENDTAB",
+        "0",
+        "TABLE",
+        "2",
+        "LAYER",
+        "70",
+        str(len(layers)),
     ]
-    path.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+    for lname, lcol, ltype in layers:
+        lines.extend(["0", "LAYER", "2", lname, "70", "0", "62", str(lcol), "6", ltype])
+    lines.extend(
+        [
+            "0",
+            "ENDTAB",
+            "0",
+            "ENDSEC",
+            "0",
+            "SECTION",
+            "2",
+            "BLOCKS",
+            "0",
+            "ENDSEC",
+            "0",
+            "SECTION",
+            "2",
+            "ENTITIES",
+            *entities,
+            "0",
+            "ENDSEC",
+            "0",
+            "EOF",
+        ]
+    )
+    payload = ("\n".join(lines) + "\n").encode("ascii", errors="strict")
+    path.write_bytes(payload)
     return path.stat().st_size
 
 
@@ -295,14 +454,16 @@ def export_flange_stl_binary(
     r_pcd = float(rec["pcd_mm"]) / 2.0
     n_bolts = int(rec["bolt_count"])
     r_hole = float(rec["bolt_hole_mm"]) / 2.0
-    bore_mm = float(bore_mm_override) if bore_mm_override is not None else float(rec["bore_mm"])
-    thk = (
-        float(thickness_mm_override)
-        if thickness_mm_override is not None
-        else float(rec["thickness_mm"])
+    bore_mm = (
+        _require_positive_finite(bore_mm_override, "bore_mm_override")
+        if bore_mm_override is not None
+        else _require_positive_finite(rec["bore_mm"], "bore_mm")
     )
-    _require_positive_finite(bore_mm, "bore_mm")
-    _require_positive_finite(thk, "thickness_mm")
+    thk = (
+        _require_positive_finite(thickness_mm_override, "thickness_mm_override")
+        if thickness_mm_override is not None
+        else _require_positive_finite(rec["thickness_mm"], "thickness_mm")
+    )
     r_in = bore_mm / 2.0
 
     if not (r_in < r_pcd - r_hole and r_pcd + r_hole < r_out):
@@ -455,15 +616,9 @@ def build_coil_envelope_spec(
     tube_od_mm = _require_positive_finite(tube_od_mm, "tube_od_mm")
     tube_wall_mm = _require_positive_finite(tube_wall_mm, "tube_wall_mm")
 
-    if isinstance(rows, bool) or int(rows) != rows or int(rows) < 1:
-        raise ValueError(f"rows must be an integer >= 1 (got {rows!r}).")
-    if isinstance(fpi, bool) or int(fpi) != fpi or int(fpi) < 1:
-        raise ValueError(f"fpi must be an integer >= 1 (got {fpi!r}).")
-    if isinstance(split_sections, bool) or int(split_sections) != split_sections or int(split_sections) < 1:
-        raise ValueError(f"split_sections must be an integer >= 1 (got {split_sections!r}).")
-    rows = int(rows)
-    fpi = int(fpi)
-    split_sections = int(split_sections)
+    rows = _require_positive_int(rows, "rows", min_val=1)
+    fpi = _require_positive_int(fpi, "fpi", min_val=1)
+    split_sections = _require_positive_int(split_sections, "split_sections", min_val=1)
 
     if isinstance(design_pressure_mpa_g, bool) or not math.isfinite(float(design_pressure_mpa_g)):
         raise ValueError("design_pressure_mpa_g must be a finite number.")
@@ -491,7 +646,7 @@ def build_coil_envelope_spec(
             f"height_b_mm ({height_b_mm} mm) is too small for tube_od_mm ({tube_od_mm} mm)."
         )
     tube_pitch_y = max(tube_od_mm * 1.9, 32.0)
-    tubes_per_row = max(1, int(usable_height // tube_pitch_y) + 1)
+    tubes_per_row = max(1, int((usable_height + 1e-6) // tube_pitch_y) + 1)
     if tubes_per_row > 1:
         actual_pitch_y = usable_height / (tubes_per_row - 1)
         if actual_pitch_y <= tube_od_mm * 1.1:
@@ -557,15 +712,24 @@ def build_coil_envelope_spec(
 
 def export_coil_dxf_r12(spec: Dict[str, Any], out_path: Path) -> Dict[str, Any]:
     """Export neutral 1:1 mm R12 DXF front elevation (with header stubs) & tubesheet hole array."""
-    a = float(spec["A_length_mm"])
-    b = float(spec["B_height_mm"])
-    c = float(spec["C_depth_mm"])
-    d_hdr = float(spec["D_header_center_mm"])
-    rows = int(spec["rows"])
-    od = float(spec["tube_od_mm"])
-    sec = max(1, int(spec.get("split_sections", 1)))
-    handing = str(spec.get("handing", "LH")).upper()
-    tpr = max(1, int(spec.get("tubes_per_row", max(1, int(spec["total_tubes"]) // rows))))
+    a = _require_positive_finite(spec["A_length_mm"], "A_length_mm")
+    b = _require_positive_finite(spec["B_height_mm"], "B_height_mm")
+    c = _require_positive_finite(spec["C_depth_mm"], "C_depth_mm")
+    d_hdr = _require_positive_finite(spec["D_header_center_mm"], "D_header_center_mm")
+    rows = _require_positive_int(spec["rows"], "rows", min_val=1)
+    od = _require_positive_finite(spec["tube_od_mm"], "tube_od_mm")
+    sec = _require_positive_int(spec.get("split_sections", 1), "split_sections", min_val=1)
+    handing_raw = spec.get("handing")
+    if not isinstance(handing_raw, str):
+        raise ValueError("handing must be 'LH' or 'RH'.")
+    handing = handing_raw.strip().upper()
+    if handing not in ("LH", "RH"):
+        raise ValueError(f"handing must be 'LH' or 'RH' (got {handing_raw!r}).")
+    tpr = _require_positive_int(
+        spec.get("tubes_per_row", max(1, int(spec["total_tubes"]) // rows)),
+        "tubes_per_row",
+        min_val=1,
+    )
 
     entities: List[str] = [
         *_dxf_line(0.0, -b / 2.0, a, -b / 2.0, "CASING", 7),
@@ -658,9 +822,14 @@ def audit_bare_core_quote(
     fin_thickness_mm = _require_positive_finite(fin_thickness_mm, "fin_thickness_mm")
     fin_density_kg_m3 = _require_positive_finite(fin_density_kg_m3, "fin_density_kg_m3")
 
-    if isinstance(rows, bool) or int(rows) != rows or int(rows) <= 0:
-        raise ValueError("rows must be a positive integer.")
-    rows = int(rows)
+    rows = _require_positive_int(rows, "rows", min_val=1)
+    if (
+        isinstance(design_pressure_mpa_g, bool)
+        or not math.isfinite(float(design_pressure_mpa_g))
+        or float(design_pressure_mpa_g) < 0.0
+    ):
+        raise ValueError("design_pressure_mpa_g must be a finite number >= 0.0.")
+    design_pressure_mpa_g = float(design_pressure_mpa_g)
     if tube_wall_mm * 2.0 >= tube_od_mm:
         raise ValueError("tube_wall_mm * 2 must be strictly smaller than tube_od_mm.")
     if fin_od_mm <= tube_od_mm:
@@ -670,7 +839,7 @@ def audit_bare_core_quote(
     if compare_bare_mass_kg is not None:
         compare_bare_mass_kg = _require_positive_finite(compare_bare_mass_kg, "compare_bare_mass_kg")
 
-    tubes_per_row = max(1, int(height_b_mm / tube_pitch_mm))
+    tubes_per_row = max(1, int(math.floor((height_b_mm + 1e-6) / tube_pitch_mm)))
     total_tubes = tubes_per_row * rows
     total_tube_length_m = total_tubes * (length_a_mm / 1000.0)
     tube_area_m2 = (math.pi / 4.0) * (
@@ -681,11 +850,15 @@ def audit_bare_core_quote(
     )
 
     fin_pitch_mm = 25.4 / fpi
+    if fin_pitch_mm <= fin_thickness_mm:
+        raise ValueError("fin_pitch_mm (25.4/fpi) must exceed fin_thickness_mm.")
     total_fins = (total_tube_length_m * 1000.0) / fin_pitch_mm
     fin_annulus_m2 = (math.pi / 4.0) * ((fin_od_mm / 1000.0) ** 2 - (tube_od_mm / 1000.0) ** 2)
     fin_mass_kg = total_fins * fin_annulus_m2 * (fin_thickness_mm / 1000.0) * fin_density_kg_m3
     bare_core_mass_kg = base_tube_mass_kg + fin_mass_kg
-    ext_area_m2 = math.pi * (tube_od_mm / 1000.0) * total_tube_length_m + total_fins * 2.0 * fin_annulus_m2
+    exposed_bare_m2 = math.pi * (tube_od_mm / 1000.0) * total_tube_length_m * max(0.0, 1.0 - fin_thickness_mm / fin_pitch_mm)
+    fin_tip_m2 = total_fins * math.pi * (fin_od_mm / 1000.0) * (fin_thickness_mm / 1000.0)
+    ext_area_m2 = exposed_bare_m2 + total_fins * 2.0 * fin_annulus_m2 + fin_tip_m2
 
     scope_class = (
         "NON_STATUTORY_LOW_PRESSURE_UNDER_0_1_MPA"
@@ -720,21 +893,24 @@ def calc_acid_dew_point_c(
 ) -> Dict[str, Any]:
     """Verhoff-Banchero (1974) sulfuric acid dew point & metallurgy margin check."""
     so3_ppmv = _require_positive_finite(so3_ppmv, "so3_ppmv")
+    if so3_ppmv > 10000.0:
+        raise ValueError(f"so3_ppmv must be <= 10000.0 ppmv (got {so3_ppmv!r}).")
     h2o_vol_pct = _require_positive_finite(h2o_vol_pct, "h2o_vol_pct")
+    if h2o_vol_pct >= 100.0:
+        raise ValueError(f"h2o_vol_pct must be strictly < 100.0 vol% (got {h2o_vol_pct!r}).")
     if isinstance(min_wall_temp_c, bool) or not math.isfinite(float(min_wall_temp_c)):
         raise ValueError("min_wall_temp_c must be a finite number.")
     p_h2o = (h2o_vol_pct / 100.0) * 760.0
     p_so3 = (so3_ppmv / 1_000_000.0) * 760.0
-    t_dp = (
-        1000.0
-        / (
-            2.276
-            - 0.0294 * math.log(p_h2o)
-            - 0.0858 * math.log(p_so3)
-            + 0.0062 * math.log(p_h2o) * math.log(p_so3)
-        )
-        - 273.15
+    inv_t = (
+        2.276
+        - 0.02943 * math.log(p_h2o)
+        - 0.0858 * math.log(p_so3)
+        + 0.0062 * math.log(p_h2o) * math.log(p_so3)
     )
+    if not math.isfinite(inv_t) or inv_t <= 0.0:
+        raise ValueError("Verhoff-Banchero correlation diverged (1000/T_K <= 0); check SO3/H2O inputs.")
+    t_dp = (1000.0 / inv_t) - 273.15
     margin = float(min_wall_temp_c) - t_dp
     if margin < 0.0:
         risk = (

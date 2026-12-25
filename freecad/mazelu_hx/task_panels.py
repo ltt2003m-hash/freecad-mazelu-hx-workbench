@@ -61,27 +61,39 @@ class FlangeTaskPanel:
         self.std_combo.setCurrentText("GOST 33259-2015")
 
         self.custom_check = QtWidgets.QCheckBox(
-            translate("MazeluHX", "Override bore / thickness")
+            translate("MazeluHX", "Override bore / thickness (自定义内孔或厚度)")
         )
         self.bore_spin = QtWidgets.QDoubleSpinBox()
         self.bore_spin.setRange(10.0, 600.0)
         self.bore_spin.setSuffix(" mm")
         self.bore_spin.setEnabled(False)
+        self.bore_spin.setToolTip(
+            translate("MazeluHX", "Inner bore diameter must leave clearance inside bolt circle (PCD - hole).")
+        )
 
         self.thk_spin = QtWidgets.QDoubleSpinBox()
         self.thk_spin.setRange(4.0, 120.0)
         self.thk_spin.setSuffix(" mm")
         self.thk_spin.setEnabled(False)
 
+        self.guide_label = QtWidgets.QLabel(
+            translate(
+                "MazeluHX",
+                "Field Tip: Verify caliper OD, PCD, and bolt count (e.g. DN100 GOST OD=215 mm vs EN/HG OD=220 mm; DN65 EN=8 holes).",
+            )
+        )
+        self.guide_label.setWordWrap(True)
+
         self.summary_label = QtWidgets.QLabel()
         self.summary_label.setWordWrap(True)
 
-        layout.addRow(translate("MazeluHX", "Nominal Size (DN):"), self.dn_combo)
-        layout.addRow(translate("MazeluHX", "Standard:"), self.std_combo)
+        layout.addRow(translate("MazeluHX", "Nominal Size 公称通径 (DN):"), self.dn_combo)
+        layout.addRow(translate("MazeluHX", "Standard 法兰标准:"), self.std_combo)
         layout.addRow("", self.custom_check)
-        layout.addRow(translate("MazeluHX", "Bore Diameter:"), self.bore_spin)
-        layout.addRow(translate("MazeluHX", "Flange Thickness:"), self.thk_spin)
-        layout.addRow(translate("MazeluHX", "Standard Preview:"), self.summary_label)
+        layout.addRow(translate("MazeluHX", "Bore Diameter 内孔直径:"), self.bore_spin)
+        layout.addRow(translate("MazeluHX", "Flange Thickness 法兰厚度:"), self.thk_spin)
+        layout.addRow(translate("MazeluHX", "Field Check 现场核对提示:"), self.guide_label)
+        layout.addRow(translate("MazeluHX", "Standard Preview 标准预览:"), self.summary_label)
 
         self.dn_combo.currentIndexChanged.connect(self._refresh_preview)
         self.std_combo.currentIndexChanged.connect(self._refresh_preview)
@@ -156,29 +168,37 @@ class CoilEnvelopeTaskPanel:
             self.alloy_combo.addItem(meta["label"], key)
 
         self.handing_combo = QtWidgets.QComboBox()
-        self.handing_combo.addItems(["LH", "RH"])
+        self.handing_combo.addItem("LH (Left-Hand 面对进风口接管在左侧)", "LH")
+        self.handing_combo.addItem("RH (Right-Hand 面对进风口接管在右侧)", "RH")
+
+        self.a_spin.setToolTip(translate("MazeluHX", "Tube/fin length A along airflow-perpendicular span (盘管管长 A)."))
+        self.b_spin.setToolTip(translate("MazeluHX", "Face height B (盘管高度 B). Must be strictly > Header D."))
+        self.c_spin.setToolTip(translate("MazeluHX", "Casing depth C along airflow (盘管厚度/进深 C)."))
+        self.d_spin.setToolTip(translate("MazeluHX", "Center distance between inlet/outlet headers (上下接管中心距 D < B)."))
+        self.press_spin.setToolTip(translate("MazeluHX", "Strictly < 0.1 MPa gauge (atmospheric/low-pressure non-statutory envelope)."))
+        self.wall_spin.setToolTip(translate("MazeluHX", "Tube wall thickness; 2 * wall must be < tube OD."))
 
         self.note_label = QtWidgets.QLabel(
             translate(
                 "MazeluHX",
-                "Envelope model: hollow tubes, casing, split dividers, and header stubs "
-                "(fins omitted from 3D mesh; use Audit Quote for full bare-core weight).",
+                "Guide: Face the air-inlet side to pick LH/RH header handing; keep D < B, C deep enough for rows, and pressure < 0.1 MPa "
+                "(envelope shows tubes/casing/headers; use Audit Quote for full finned weight).",
             )
         )
         self.note_label.setWordWrap(True)
 
-        layout.addRow(translate("MazeluHX", "Length A:"), self.a_spin)
-        layout.addRow(translate("MazeluHX", "Height B:"), self.b_spin)
-        layout.addRow(translate("MazeluHX", "Depth C:"), self.c_spin)
-        layout.addRow(translate("MazeluHX", "Header Center Distance D:"), self.d_spin)
-        layout.addRow(translate("MazeluHX", "Tube Rows:"), self.rows_spin)
-        layout.addRow(translate("MazeluHX", "Fins Per Inch (FPI):"), self.fpi_spin)
-        layout.addRow(translate("MazeluHX", "Tube OD:"), self.od_spin)
-        layout.addRow(translate("MazeluHX", "Tube Wall:"), self.wall_spin)
-        layout.addRow(translate("MazeluHX", "Tube Alloy:"), self.alloy_combo)
-        layout.addRow(translate("MazeluHX", "Design Pressure (<0.1 MPa):"), self.press_spin)
-        layout.addRow(translate("MazeluHX", "Header Handing:"), self.handing_combo)
-        layout.addRow(translate("MazeluHX", "Split Sections:"), self.split_spin)
+        layout.addRow(translate("MazeluHX", "Length A 盘管管长 (mm):"), self.a_spin)
+        layout.addRow(translate("MazeluHX", "Height B 迎风面高度 (mm):"), self.b_spin)
+        layout.addRow(translate("MazeluHX", "Depth C 迎风面进深 (mm):"), self.c_spin)
+        layout.addRow(translate("MazeluHX", "Header Center Distance D 接管中心距 (< B):"), self.d_spin)
+        layout.addRow(translate("MazeluHX", "Tube Rows 管排数:"), self.rows_spin)
+        layout.addRow(translate("MazeluHX", "Fins Per Inch (FPI 每英寸片数):"), self.fpi_spin)
+        layout.addRow(translate("MazeluHX", "Tube OD 基管外径:"), self.od_spin)
+        layout.addRow(translate("MazeluHX", "Tube Wall 基管壁厚:"), self.wall_spin)
+        layout.addRow(translate("MazeluHX", "Tube Alloy 基管材质:"), self.alloy_combo)
+        layout.addRow(translate("MazeluHX", "Design Pressure 设计压力 (<0.1 MPa):"), self.press_spin)
+        layout.addRow(translate("MazeluHX", "Header Handing 左右向:"), self.handing_combo)
+        layout.addRow(translate("MazeluHX", "Split Sections 分段数量:"), self.split_spin)
         layout.addRow("", self.note_label)
 
     @staticmethod
@@ -213,7 +233,7 @@ class CoilEnvelopeTaskPanel:
             "tube_wall_mm": float(self.wall_spin.value()),
             "alloy_key": str(self.alloy_combo.currentData()),
             "design_pressure_mpa_g": float(self.press_spin.value()),
-            "handing": str(self.handing_combo.currentText()),
+            "handing": str(self.handing_combo.currentData() or self.handing_combo.currentText()),
             "split_sections": int(self.split_spin.value()),
         }
 
@@ -500,24 +520,24 @@ def run_quote_audit_dialog() -> Optional[Dict[str, Any]]:
 
     calc_btn.clicked.connect(_run_calc)
 
-    layout.addRow(translate("MazeluHX", "Core Length A:"), a_spin)
-    layout.addRow(translate("MazeluHX", "Core Height B:"), b_spin)
-    layout.addRow(translate("MazeluHX", "Rows:"), rows_spin)
-    layout.addRow(translate("MazeluHX", "Tube Pitch:"), pitch_spin)
-    layout.addRow(translate("MazeluHX", "Tube OD:"), od_spin)
-    layout.addRow(translate("MazeluHX", "Tube Wall:"), wall_spin)
-    layout.addRow(translate("MazeluHX", "Fin OD:"), fin_od_spin)
-    layout.addRow(translate("MazeluHX", "FPI:"), fpi_spin)
-    layout.addRow(translate("MazeluHX", "Fin Thickness:"), fin_thk_spin)
-    layout.addRow(translate("MazeluHX", "Tube Alloy:"), alloy_combo)
-    layout.addRow(translate("MazeluHX", "Fin Material:"), fin_combo)
+    layout.addRow(translate("MazeluHX", "Core Length A 管长 (mm):"), a_spin)
+    layout.addRow(translate("MazeluHX", "Core Height B 高度 (mm):"), b_spin)
+    layout.addRow(translate("MazeluHX", "Rows 管排数:"), rows_spin)
+    layout.addRow(translate("MazeluHX", "Tube Pitch 管间距 (mm):"), pitch_spin)
+    layout.addRow(translate("MazeluHX", "Tube OD 基管外径 (mm):"), od_spin)
+    layout.addRow(translate("MazeluHX", "Tube Wall 基管壁厚 (mm):"), wall_spin)
+    layout.addRow(translate("MazeluHX", "Fin OD 翅片外径 (mm):"), fin_od_spin)
+    layout.addRow(translate("MazeluHX", "FPI 每英寸片数:"), fpi_spin)
+    layout.addRow(translate("MazeluHX", "Fin Thickness 翅片厚度 (mm):"), fin_thk_spin)
+    layout.addRow(translate("MazeluHX", "Tube Alloy 基管材质:"), alloy_combo)
+    layout.addRow(translate("MazeluHX", "Fin Material 翅片材质:"), fin_combo)
     layout.addRow("", compare_check)
-    layout.addRow(translate("MazeluHX", "Quoted Bare-Core Mass:"), quoted_mass_spin)
-    layout.addRow(translate("MazeluHX", "Flue Gas SO3:"), so3_spin)
-    layout.addRow(translate("MazeluHX", "Flue Gas H2O:"), h2o_spin)
-    layout.addRow(translate("MazeluHX", "Min Wall Temp:"), wall_temp_spin)
+    layout.addRow(translate("MazeluHX", "Quoted Bare-Core Mass 供应商报价净重 (kg):"), quoted_mass_spin)
+    layout.addRow(translate("MazeluHX", "Flue Gas SO3 烟气SO3含量 (ppmv):"), so3_spin)
+    layout.addRow(translate("MazeluHX", "Flue Gas H2O 烟气水汽占比 (vol%):"), h2o_spin)
+    layout.addRow(translate("MazeluHX", "Min Wall Temp 最低壁温 (C):"), wall_temp_spin)
     layout.addRow(calc_btn, close_btn)
-    layout.addRow(translate("MazeluHX", "Audit Report:"), output_box)
+    layout.addRow(translate("MazeluHX", "Audit Report 审计结论:"), output_box)
 
     _run_calc()
     dlg.exec()
