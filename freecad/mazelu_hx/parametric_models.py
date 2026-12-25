@@ -916,6 +916,17 @@ def calc_acid_dew_point_c(
     if not math.isfinite(inv_t) or inv_t <= 0.0:
         raise ValueError("Verhoff-Banchero correlation diverged (1000/T_K <= 0); check SO3/H2O inputs.")
     t_dp = (1000.0 / inv_t) - 273.15
+    p_h2o_kpa = 101.325 * (h2o_vol_pct / 100.0)
+    ln_rw = math.log(max(1e-9, p_h2o_kpa) / 0.61121)
+    t_water_dp_c = (243.04 * ln_rw) / (17.625 - ln_rw)
+    if t_dp < t_water_dp_c - 0.5:
+        raise ValueError(
+            f"Inputs (so3_ppmv={so3_ppmv}, h2o_vol_pct={h2o_vol_pct}) fall outside the valid "
+            f"Verhoff-Banchero correlation domain "
+            f"(T_vb={t_dp:.2f} C < T_water_dp={t_water_dp_c:.2f} C - 0.5 C)."
+        )
+    if t_dp < t_water_dp_c:
+        t_dp = t_water_dp_c
     margin = float(min_wall_temp_c) - t_dp
     if margin < 0.0:
         risk = (

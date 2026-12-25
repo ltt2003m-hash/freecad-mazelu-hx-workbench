@@ -148,6 +148,13 @@ def test_parametric_boundary_guards_and_dewpoint_precision(tmp_path: Path) -> No
         calc_acid_dew_point_c(h2o_vol_pct=100.0)
     with pytest.raises(ValueError):
         calc_acid_dew_point_c(so3_ppmv=10001.0)
+    with pytest.raises(ValueError, match="correlation domain"):
+        calc_acid_dew_point_c(so3_ppmv=0.001, h2o_vol_pct=95.0)
+    clamped_dp = calc_acid_dew_point_c(so3_ppmv=0.000251, h2o_vol_pct=30.0, min_wall_temp_c=80.0)
+    ln_rw = math.log((101.325 * 0.30) / 0.61121)
+    t_water_30 = (243.04 * ln_rw) / (17.625 - ln_rw)
+    assert clamped_dp["acid_dew_point_c"] == round(t_water_30, 2)
+    assert clamped_dp["safety_margin_c"] == round(80.0 - t_water_30, 2)
 
     # 2. inf/nan integer guards must raise ValueError (not OverflowError)
     for bad in (float("inf"), float("nan"), True):
